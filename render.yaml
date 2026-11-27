@@ -1,0 +1,10 @@
+# Render Blueprint: legt den MobileConnect-Relay als kostenlosen Web-Service an.
+services:
+  - type: web
+    name: mobileconnect
+    runtime: python
+    plan: free
+    rootDir: relay
+    buildCommand: pip install -r requirements.txt
+    startCommand: python server.py
+    healthCheckPath: /health
