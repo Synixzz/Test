@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="theme-color" content="#0f172a">
+<title>MobileConnect</title>
+<link rel="manifest" href="/manifest.json">
+<link rel="icon" href="/icon.png">
+<link rel="apple-touch-icon" href="/icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Tastatur">
+<style>
+  :root { --bg:#0f172a; --card:#1e293b; --text:#e2e8f0; --muted:#94a3b8; --accent:#3b82f6; --ok:#22c55e; --err:#ef4444; --warn:#f59e0b; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { margin:0; height:100%; background:var(--bg); color:var(--text); font:16px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif; }
+  body { display:flex; flex-direction:column; padding:12px 12px calc(12px + env(safe-area-inset-bottom)); gap:10px; }
+  header { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+  h1 { font-size:18px; margin:0; }
+  #status { font-size:13px; color:var(--muted); display:flex; align-items:center; gap:6px; }
+  #dot { width:10px; height:10px; border-radius:50%; background:var(--muted); }
+  #dot.ok { background:var(--ok); } #dot.err { background:var(--err); } #dot.warn { background:var(--warn); }
+  .card { background:var(--card); border-radius:12px; padding:12px; }
+  #pair { display:none; flex-direction:column; gap:10px; }
+  #pair input { font-size:22px; letter-spacing:3px; text-align:center; padding:10px; border-radius:10px; border:1px solid #334155; background:#0b1220; color:var(--text); }
+  button { font:inherit; color:var(--text); background:#334155; border:0; border-radius:10px; padding:12px 10px; min-height:46px; touch-action:manipulation; }
+  button:active { background:#475569; }
+  button.primary { background:var(--accent); }
+  #main { display:none; flex:1; flex-direction:column; gap:10px; min-height:0; }
+  textarea { flex:1; min-height:120px; width:100%; resize:none; font:18px/1.4 inherit; font-family:inherit; padding:12px; border-radius:12px; border:1px solid #334155; background:#0b1220; color:var(--text); }
+  textarea:focus { outline:2px solid var(--accent); }
+  .keys { display:grid; grid-template-columns:repeat(5,1fr); gap:6px; }
+  .row { display:flex; gap:8px; align-items:center; justify-content:space-between; font-size:14px; color:var(--muted); }
+  label.switch { display:flex; align-items:center; gap:6px; }
+  #sendBtn { display:none; }
+  details { font-size:12px; color:var(--muted); }
+  #log { max-height:140px; overflow:auto; white-space:pre-wrap; font-family:ui-monospace,monospace; margin:6px 0 0; }
+  .e { color:var(--err); }
+</style>
+</head>
+<body>
+<header>
+  <h1>⌨️ MobileConnect</h1>
+  <div id="status"><span id="dot"></span><span id="statusText">Verbinde …</span></div>
+</header>
+
+<section id="pair" class="card">
+  <div>Scanne den QR-Code am PC – oder gib den Code ein, der dort angezeigt wird:</div>
+  <input id="codeInput" maxlength="64" autocapitalize="off" autocorrect="off" autocomplete="one-time-code" placeholder="000000">
+  <button class="primary" id="pairBtn">Verbinden</button>
+  <div id="pairError" class="e"></div>
+</section>
+
+<section id="main">
+  <textarea id="pad" placeholder="Hier tippen – der Text erscheint sofort im aktiven Fenster am PC."
+            autocomplete="off" autocapitalize="sentences" spellcheck="true"></textarea>
+  <button class="primary" id="sendBtn">Senden ↵</button>
+  <div class="keys">
+    <button data-key="Backspace">⌫</button>
+    <button data-key="Enter">↵</button>
+    <button data-key="Tab">Tab</button>
+    <button data-key="Escape">Esc</button>
+    <button data-key="Delete">Entf</button>
+    <button data-key="ArrowLeft">←</button>
+    <button data-key="ArrowUp">↑</button>
+    <button data-key="ArrowDown">↓</button>
+    <button data-key="ArrowRight">→</button>
+    <button id="clearBtn" title="Feld leeren, ohne am PC zu löschen">Leeren</button>
+  </div>
+  <div class="row">
+    <label class="switch"><input type="checkbox" id="liveMode" checked> Live tippen</label>
+    <span id="latency"></span>
+  </div>
+</section>
+
+<details class="card" id="installHint">
+  <summary>📲 Als App auf den Startbildschirm</summary>
+  <div style="margin-top:6px">
+    <b>Android (Chrome):</b> Menü ⋮ → „Zum Startbildschirm hinzufügen“.<br>
+    <b>iPhone (Safari):</b> Teilen-Symbol □↑ → „Zum Home-Bildschirm“.<br>
+    Danach startest du MobileConnect wie eine normale App – ohne App Store. Der PC merkt sich den Code, du musst nur einmal koppeln.
+  </div>
+</details>
+
+<details class="card">
+  <summary>Diagnose</summary>
+  <div id="log"></div>
+</details>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const pad = $('pad');
+  let offlineMsg = '', pcName = 'PC', ws = null, authed = false, code = null, retry = 0, prev = '', pingSent = 0, pingTimer = null, reconnectTimer = null;
+
+  // ---------- Diagnose: alles wird lokal angezeigt und (wenn verbunden) an den PC gemeldet
+  const logLines = [];
+  function log(msg, level = 'info', remote = true) {
+    const line = new Date().toLocaleTimeString() + '  ' + msg;
+    logLines.push({ line, level }); if (logLines.length > 80) logLines.shift();
+    $('log').innerHTML = logLines.map(l => `<div class="${l.level === 'error' ? 'e' : ''}">${l.line.replace(/</g, '&lt;')}</div>`).join('');
+    $('log').scrollTop = 1e9;
+    if (remote && authed && ws && ws.readyState === 1) ws.send(JSON.stringify({ t: 'log', level, msg }));
+  }
+  window.addEventListener('error', e => log(`JS-Fehler: ${e.message} (${e.filename || ''}:${e.lineno || ''})`, 'error'));
+  window.addEventListener('unhandledrejection', e => log('Promise-Fehler: ' + (e.reason && e.reason.message || e.reason), 'error'));
+
+  function setStatus(text, cls) { $('statusText').textContent = text; $('dot').className = cls || ''; }
+
+  function deviceName() {
+    const ua = navigator.userAgent;
+    const m = ua.match(/\(([^)]+)\)/);
+    const os = /Android/.test(ua) ? 'Android' : /iPhone|iPad/.test(ua) ? 'iOS' : 'Gerät';
+    const model = m ? (m[1].split(';').map(s => s.trim()).find(s => /Build|SM-|Pixel|iPhone|iPad/.test(s)) || '') : '';
+    return (os + ' ' + model.replace(/Build.*/, '')).trim();
+  }
+
+  // ---------- Verbindung
+  function connect() {
+    clearTimeout(reconnectTimer);
+    if (!code) { showPair(); return; }
+    setStatus('Verbinde …', 'warn');
+    ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
+    ws.onopen = () => ws.send(JSON.stringify({ t: 'auth', code, device: deviceName() }));
+    ws.onmessage = ev => {
+      const m = JSON.parse(ev.data);
+      if (m.t === 'auth') {
+        if (!m.ok && m.retry) {
+          // PC (noch) nicht online: Code behalten, gleich nochmal versuchen
+          offlineMsg = m.error || 'PC nicht online';
+          setStatus(offlineMsg, 'warn');
+          showMain();
+          return;
+        }
+        if (!m.ok) {
+          authed = false; code = null; retry = 99; try { localStorage.removeItem('mc-code'); } catch (e) {}
+          $('pairError').textContent = m.error || 'Falscher Code.';
+          log('Anmeldung abgelehnt: ' + (m.error || ''), 'error', false);
+          showPair();
+          return;
+        }
+        authed = true; retry = 0;
+        try { localStorage.setItem('mc-code', code); } catch (e) {}
+        pcName = m.pc || 'PC'; setStatus('Verbunden mit ' + pcName, 'ok');
+        log(`Verbunden mit ${m.pc} · ${navigator.userAgent}`, 'info');
+        showMain();
+        clearInterval(pingTimer);
+        pingTimer = setInterval(ping, 4000); ping();
+      } else if (m.t === 'pcstatus' && !m.online) {
+        setStatus('PC ist offline – warte …', 'warn');
+      } else if (m.t === 'pong') {
+        if (m.online === false) { setStatus('PC ist offline – warte …', 'warn'); return; }
+        const ms = Math.round(performance.now() - pingSent);
+        $('latency').textContent = (m.paused ? '⏸ PC pausiert · ' : '') + ms + ' ms';
+        if (m.paused) setStatus('PC hat pausiert', 'warn'); else if (authed) setStatus('Verbunden mit ' + pcName, 'ok');
+      }
+    };
+    ws.onclose = ev => {
+      clearInterval(pingTimer);
+      const wasAuthed = authed; authed = false;
+      if (retry === 99) return; // Code falsch -> nicht automatisch neu versuchen
+      setStatus(offlineMsg || 'Getrennt – neuer Versuch …', offlineMsg ? 'warn' : 'err');
+      offlineMsg = '';
+      if (wasAuthed) log(`Verbindung verloren (Code ${ev.code})`, 'error', false);
+      const delay = Math.min(10000, 500 * 2 ** retry++);
+      reconnectTimer = setTimeout(connect, delay);
+    };
+    ws.onerror = () => log('WebSocket-Fehler – ist der PC erreichbar und MobileConnect gestartet?', 'error', false);
+  }
+
+  function ping() {
+    if (ws && ws.readyState === 1) { pingSent = performance.now(); ws.send(JSON.stringify({ t: 'ping', id: Date.now() })); }
+  }
+
+  function send(obj) {
+    if (ws && ws.readyState === 1 && authed) { ws.send(JSON.stringify(obj)); return true; }
+    log('Nicht verbunden – Eingabe wurde nicht gesendet.', 'error', false);
+    return false;
+  }
+
+  function showPair() { $('pair').style.display = 'flex'; $('main').style.display = 'none'; setStatus('Nicht gekoppelt', 'err'); $('codeInput').focus(); }
+  function showMain() { $('pair').style.display = 'none'; $('main').style.display = 'flex'; pad.focus(); }
+
+  $('pairBtn').onclick = () => {
+    const raw = $('codeInput').value.trim();
+    const v = /^[\d\s]+$/.test(raw) ? raw.replace(/\s/g, '') : raw;
+    if (v.length < 6) { $('pairError').textContent = 'Bitte den Code vom PC eingeben oder den QR-Code scannen.'; return; }
+    $('pairError').textContent = ''; code = v; retry = 0; connect();
+  };
+  $('codeInput').addEventListener('keydown', e => { if (e.key === 'Enter') $('pairBtn').click(); });
+
+  // ---------- Tippen
+  // Wir vergleichen den alten mit dem neuen Feldinhalt. So funktionieren auch Autokorrektur,
+  // Wortvorschläge, Swipe-Tippen und Spracheingabe: Gelöschtes wird per Backspace entfernt,
+  // Neues als Text gesendet.
+  const chars = s => Array.from(s); // Emojis/Umlaute als ein Zeichen zählen
+
+  function syncDiff() {
+    const a = chars(prev), b = chars(pad.value);
+    let i = 0; while (i < a.length && i < b.length && a[i] === b[i]) i++;
+    const removed = a.length - i, added = b.slice(i).join('');
+    if (removed > 0) send({ t: 'bs', n: removed });
+    if (added) send({ t: 'text', s: added });
+    prev = pad.value;
+    // Nach Enter ist die Zeile "fertig": Feld leeren, damit es nicht endlos wächst
+    if (added.includes('\n')) { pad.value = ''; prev = ''; }
+  }
+
+  pad.addEventListener('input', () => { if ($('liveMode').checked) syncDiff(); });
+  pad.addEventListener('keydown', e => {
+    // Backspace im leeren Feld löst kein input-Event aus -> direkt senden
+    if (e.key === 'Backspace' && pad.value === '' && $('liveMode').checked) { send({ t: 'bs', n: 1 }); }
+    if (e.key === 'Enter' && !$('liveMode').checked) { e.preventDefault(); $('sendBtn').click(); }
+  });
+
+  $('sendBtn').onclick = () => {
+    if (!pad.value) { send({ t: 'key', k: 'Enter' }); return; }
+    if (send({ t: 'text', s: pad.value })) { pad.value = ''; prev = ''; }
+    pad.focus();
+  };
+
+  $('liveMode').onchange = () => {
+    $('sendBtn').style.display = $('liveMode').checked ? 'none' : 'block';
+    prev = pad.value = '';
+  };
+
+  document.querySelectorAll('[data-key]').forEach(btn => {
+    // pointerdown + preventDefault: die Handy-Tastatur bleibt offen, das Textfeld behält den Fokus
+    btn.addEventListener('pointerdown', e => { e.preventDefault(); });
+    btn.addEventListener('click', () => {
+      const k = btn.dataset.key;
+      if (k === 'Backspace') {
+        send({ t: 'bs', n: 1 });
+        if ($('liveMode').checked && pad.value) { const c = chars(pad.value); c.pop(); pad.value = prev = c.join(''); }
+      } else {
+        send({ t: 'key', k });
+        if (k === 'Enter') { pad.value = ''; prev = ''; }
+      }
+    });
+  });
+  $('clearBtn').addEventListener('pointerdown', e => e.preventDefault());
+  $('clearBtn').onclick = () => { pad.value = ''; prev = ''; };
+
+  // Handy war im Standby -> sofort neu verbinden
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && code && (!ws || ws.readyState > 1)) { retry = 0; connect(); }
+  });
+
+  // ---------- Start: Code aus dem QR-Link übernehmen (und aus der Adresszeile entfernen)
+  const params = new URLSearchParams(location.search);
+  code = params.get('code'); try { code = code || localStorage.getItem('mc-code'); } catch (e) {}
+  if (params.has('code')) history.replaceState(null, '', '/');
+  const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  if (standalone) $('installHint').style.display = 'none';
+  log('Seite geladen' + (standalone ? ' (als App)' : '') + '. ' + navigator.userAgent, 'info', false);
+  connect();
+})();
+</script>
+</body>
+</html>
