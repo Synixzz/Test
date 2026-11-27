@@ -150,7 +150,7 @@ async def phone_ws(request: web.Request) -> web.WebSocketResponse:
                 online = agent is not None and not agent.closed
                 await send(ws, {"t": "pong", "id": str(m.get("id")), "online": online,
                                 "paused": agent_state.get(room, {}).get("paused", False)})
-            elif t in ("text", "bs", "key", "log") and agent is not None:
+            elif t in ("text", "bs", "key", "mouse", "log") and agent is not None:
                 m["device"] = device
                 await send(agent, m)
             elif agent is None:
