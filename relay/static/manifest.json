@@ -1,11 +1,11 @@
 {
-  "name": "MobileConnect",
-  "short_name": "Tastatur",
-  "description": "Handy als Tastatur für den PC",
+  "name": "MobileConnect Bedienpanel",
+  "short_name": "Bedienpanel",
+  "description": "Handy als Anzeige- und Bedienpanel für eine PC-Anwendung",
   "start_url": "/",
   "scope": "/",
-  "display": "standalone",
-  "orientation": "portrait",
+  "display": "fullscreen",
+  "orientation": "any",
   "background_color": "#0f172a",
   "theme_color": "#0f172a",
   "icons": [{ "src": "/icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }]
