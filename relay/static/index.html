@@ -2,199 +2,192 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#0f172a">
-<title>MobileConnect Bedienpanel</title>
+<title>MobileConnect</title>
 <link rel="manifest" href="/manifest.json">
 <link rel="icon" href="/icon.png">
 <link rel="apple-touch-icon" href="/icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Bedienpanel">
+<meta name="apple-mobile-web-app-title" content="MobileConnect">
 <style>
   :root { --bg:#0f172a; --card:#1e293b; --line:#334155; --text:#e2e8f0; --muted:#94a3b8; --accent:#3b82f6;
-          --ok:#22c55e; --err:#ef4444; --warn:#f59e0b; --idle:#64748b; }
+          --ok:#22c55e; --err:#ef4444; --warn:#f59e0b; }
   * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
-  html,body { margin:0; min-height:100%; background:var(--bg); color:var(--text); font:16px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif; }
-  body { display:flex; flex-direction:column; padding:12px 12px calc(12px + env(safe-area-inset-bottom)); gap:10px; min-height:100vh;
-         user-select:none; -webkit-user-select:none; }
+  html,body { margin:0; background:var(--bg); color:var(--text); font:16px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif; }
+  body { padding:12px 12px calc(12px + env(safe-area-inset-bottom)); display:flex; flex-direction:column; gap:12px; max-width:640px; margin:0 auto; }
   header { display:flex; align-items:center; justify-content:space-between; gap:8px; }
   h1 { font-size:18px; margin:0; }
-  #status { font-size:13px; color:var(--muted); display:flex; align-items:center; gap:6px; text-align:right; }
+  h2 { font-size:17px; margin:0 0 2px; display:flex; align-items:center; gap:8px; }
+  h2 .n { display:inline-grid; place-items:center; width:24px; height:24px; border-radius:50%; background:var(--accent); font-size:13px; flex:none; }
+  .explain { font-size:14px; color:var(--muted); margin:0 0 10px; }
+  .card { background:var(--card); border-radius:14px; padding:14px; }
+  #status { font-size:13px; color:var(--muted); display:flex; align-items:center; gap:6px; }
   #dot { width:10px; height:10px; border-radius:50%; background:var(--muted); flex:none; }
   #dot.ok { background:var(--ok); } #dot.err { background:var(--err); } #dot.warn { background:var(--warn); }
-  .card { background:var(--card); border-radius:12px; padding:12px; }
-  #pair { display:none; flex-direction:column; gap:10px; }
-  #pair input { font-size:22px; letter-spacing:3px; text-align:center; padding:10px; border-radius:10px; border:1px solid var(--line); background:#0b1220; color:var(--text); user-select:text; }
-  button { font:inherit; color:var(--text); background:var(--line); border:0; border-radius:10px; padding:12px 10px; min-height:46px; touch-action:manipulation; }
-  button:active { filter:brightness(1.25); }
-  button.primary { background:var(--accent); }
-  button:disabled { opacity:.35; }
+  #conn { border-left:5px solid var(--muted); font-size:15px; }
+  #conn.ok { border-color:var(--ok); } #conn.warn { border-color:var(--warn); } #conn.err { border-color:var(--err); }
+  #conn b { display:block; }
+  details.help summary { font-weight:700; cursor:pointer; }
+  details.help ol { margin:8px 0 0; padding-left:20px; font-size:15px; }
+  details.help li { margin-bottom:6px; }
 
-  /* ---------- Bedienpanel */
-  #main { display:none; flex:1; flex-direction:column; gap:10px; }
-  #panelHead { display:flex; align-items:center; justify-content:space-between; gap:10px; }
-  #title { font-size:22px; font-weight:700; }
-  #machineStatus { font-weight:700; font-size:16px; padding:6px 14px; border-radius:999px; background:var(--idle); color:#fff; white-space:nowrap; }
-  #machineStatus.ok { background:var(--ok); } #machineStatus.warn { background:var(--warn); color:#111; }
-  #machineStatus.err { background:var(--err); animation:blink 1s steps(2) infinite; }
-  @keyframes blink { 50% { opacity:.55; } }
-  #values { display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:10px; }
-  .val .label { font-size:13px; color:var(--muted); }
-  .val .num { font-size:34px; font-weight:700; font-variant-numeric:tabular-nums; line-height:1.15; }
-  .val .unit { font-size:16px; color:var(--muted); margin-left:4px; font-weight:400; }
-  .bar { height:8px; background:#0b1220; border-radius:4px; margin-top:6px; overflow:hidden; }
-  .bar > i { display:block; height:100%; width:0; background:var(--accent); transition:width .4s; }
-  #message { min-height:1.4em; font-size:14px; color:var(--muted); }
-  #message.err { color:var(--err); font-weight:600; } #message.warn { color:var(--warn); }
-  #buttons { display:grid; grid-template-columns:repeat(2,1fr); gap:10px; margin-top:auto; }
-  #buttons button { min-height:76px; font-size:20px; font-weight:700; letter-spacing:1px; border-radius:14px; }
-  #buttons button.wide { grid-column:1 / -1; }
-  #buttons button.ok { background:#15803d; } #buttons button.err { background:#b91c1c; }
-  #buttons button.warn { background:#b45309; } #buttons button.primary { background:var(--accent); }
-  #buttons button.sent { outline:3px solid #fff; }
-  #hint { font-size:13px; color:var(--warn); display:none; }
-  .row { display:flex; gap:8px; align-items:center; justify-content:space-between; font-size:13px; color:var(--muted); }
-  .row button { min-height:34px; padding:6px 10px; font-size:13px; }
-  details { font-size:12px; color:var(--muted); }
-  #log { max-height:140px; overflow:auto; white-space:pre-wrap; font-family:ui-monospace,monospace; margin:6px 0 0; user-select:text; }
+  #target { background:#0b1220; border-radius:10px; padding:10px 12px; margin-bottom:10px; border:2px solid var(--line); }
+  #target.set { border-color:var(--ok); }
+  #targetApp { font-size:20px; font-weight:800; word-break:break-word; }
+  #targetTitle { font-size:13px; color:var(--muted); word-break:break-word; }
+  #winList { display:flex; flex-direction:column; gap:6px; max-height:260px; overflow:auto; }
+  .win { text-align:left; font:inherit; color:var(--text); background:#0b1220; border:1px solid var(--line); border-radius:10px; padding:10px 12px; }
+  .win b { display:block; } .win span { font-size:13px; color:var(--muted); display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .win.sel { border-color:var(--ok); background:#052e1a; }
+  .win:active { filter:brightness(1.4); }
+  .note { font-size:14px; color:var(--warn); margin-top:6px; }
+  #fg { font-size:14px; color:var(--muted); margin-top:8px; }
+
+  textarea { width:100%; min-height:150px; resize:vertical; font:18px/1.4 inherit; font-family:inherit; padding:12px; border-radius:12px; border:1px solid var(--line); background:#0b1220; color:var(--text); }
+  textarea:focus { outline:2px solid var(--accent); }
+  textarea:disabled { opacity:.5; }
+  .keys { display:grid; grid-template-columns:repeat(5,1fr); gap:6px; margin-top:8px; }
+  button { font:inherit; color:var(--text); background:var(--line); border:0; border-radius:10px; padding:10px 6px; min-height:46px; touch-action:manipulation; }
+  button:active { filter:brightness(1.3); }
+  button.primary { background:var(--accent); color:#fff; }
+  .keys button { display:flex; flex-direction:column; align-items:center; line-height:1.1; }
+  .keys button small { font-size:10px; color:var(--muted); margin-top:2px; }
+  .row { display:flex; gap:8px; align-items:center; justify-content:space-between; flex-wrap:wrap; font-size:14px; color:var(--muted); margin-top:8px; }
+  label.switch { display:flex; align-items:center; gap:6px; }
+  #sendBtn { display:none; width:100%; margin-top:8px; }
+  #result { font-size:14px; min-height:1.4em; margin-top:8px; }
+  .good { color:var(--ok); } .bad { color:var(--err); }
+
+  #pair { display:none; flex-direction:column; gap:10px; }
+  #pair input { font-size:22px; letter-spacing:3px; text-align:center; padding:10px; border-radius:10px; border:1px solid var(--line); background:#0b1220; color:var(--text); }
+  details.diag { font-size:12px; color:var(--muted); }
+  #log { max-height:160px; overflow:auto; white-space:pre-wrap; font-family:ui-monospace,monospace; margin:6px 0 0; }
   .e { color:var(--err); }
+  #main { display:none; flex-direction:column; gap:12px; }
 </style>
 </head>
 <body>
 <header>
-  <h1>🎛️ MobileConnect</h1>
+  <h1>⌨️ MobileConnect</h1>
   <div id="status"><span id="dot"></span><span id="statusText">Verbinde …</span></div>
 </header>
 
 <section id="pair" class="card">
-  <div>Scanne den QR-Code am PC – oder gib den Code ein, der dort angezeigt wird:</div>
+  <b>Mit dem PC koppeln</b>
+  <div class="explain">Per USB passiert das automatisch. Sonst: QR-Code im MobileConnect-Fenster am PC scannen oder den 6-stelligen Code eingeben.</div>
   <input id="codeInput" maxlength="64" autocapitalize="off" autocorrect="off" autocomplete="one-time-code" placeholder="000000">
   <button class="primary" id="pairBtn">Verbinden</button>
   <div id="pairError" class="e"></div>
 </section>
 
 <section id="main">
-  <div class="card" id="panelHead">
-    <div id="title">Bedienpanel</div>
-    <div id="machineStatus">–</div>
+  <div id="conn" class="card"><b id="connTitle">Verbinde …</b><span id="connText"></span></div>
+
+  <details class="card help" id="help">
+    <summary>ℹ️ So funktioniert's</summary>
+    <ol>
+      <li>Unter <b>①</b> wählst du die <b>Ziel-App</b> am PC, z. B. <b>Word</b>.</li>
+      <li>Unter <b>②</b> tippst du. Der Text erscheint <b>sofort in der Ziel-App</b>.</li>
+      <li>Am PC kann dabei etwas anderes vorne laufen, z. B. <b>YouTube</b>. Es bleibt vorne, wird nicht unterbrochen, und die Maus bewegt sich nicht.</li>
+      <li>Der Text landet dort, wo in der Ziel-App zuletzt der Cursor war. Tipp: In Word einmal an die gewünschte Stelle klicken, dann zu YouTube wechseln.</li>
+    </ol>
+  </details>
+
+  <div class="card">
+    <h2><span class="n">1</span>Ziel-App wählen</h2>
+    <p class="explain">In diese App wird geschrieben. Tippe unten auf ein Programm.</p>
+    <div id="target"><div class="explain" style="margin:0">Hierhin wird geschrieben:</div><div id="targetApp">noch keine App gewählt</div><div id="targetTitle"></div></div>
+    <div id="winList"></div>
+    <div class="row"><span>Programm fehlt? Am PC öffnen, dann:</span><button id="refreshBtn">↻ Liste aktualisieren</button></div>
+    <div id="remoteNote" class="note" style="display:none">Übers Internet kann das Handy die Programmliste nicht anzeigen. Die Ziel-App am PC wählen: im MobileConnect-Fenster auf <b>„Ziel wählen“</b> klicken und innerhalb von 3 Sekunden in die App (z. B. Word) klicken.</div>
+    <div id="fg"></div>
   </div>
-  <div id="values"></div>
-  <div id="message"></div>
-  <div id="hint">Live-Werte kommen über die Internet-Verbindung nicht an. Für Live-Anzeige das Handy per USB anschließen.</div>
-  <div id="buttons"></div>
-  <div class="row">
-    <span id="latency"></span>
-    <button id="fsBtn">⛶ Vollbild</button>
+
+  <div class="card">
+    <h2><span class="n">2</span>Schreiben</h2>
+    <p class="explain" id="writeHint">Erst oben eine Ziel-App wählen.</p>
+    <textarea id="pad" placeholder="Hier tippen – der Text erscheint sofort in der Ziel-App." autocomplete="off" autocapitalize="sentences" spellcheck="true"></textarea>
+    <button class="primary" id="sendBtn">Senden ↵</button>
+    <div class="keys">
+      <button data-key="Backspace">⌫<small>löschen</small></button>
+      <button data-key="Enter">↵<small>neue Zeile</small></button>
+      <button data-key="Tab">⇥<small>Tab</small></button>
+      <button data-key="ArrowLeft">←<small>Cursor</small></button>
+      <button data-key="ArrowRight">→<small>Cursor</small></button>
+    </div>
+    <div class="row">
+      <label class="switch"><input type="checkbox" id="liveMode" checked> Sofort übertragen</label>
+      <button id="clearBtn" title="Nur das Feld am Handy leeren – am PC bleibt alles stehen">Feld leeren</button>
+    </div>
+    <div class="explain" style="margin-top:4px">„Sofort übertragen“ aus: erst sammeln, dann mit „Senden“ auf einmal schicken. „Feld leeren“ löscht nur hier am Handy, nicht am PC.</div>
+    <div id="result"></div>
   </div>
+
+  <details class="card diag" id="installHint">
+    <summary>📲 Als App auf den Startbildschirm legen</summary>
+    <div style="margin-top:6px"><b>Android (Chrome):</b> Menü ⋮ → „Zum Startbildschirm hinzufügen“.<br><b>iPhone (Safari):</b> Teilen □↑ → „Zum Home-Bildschirm“.</div>
+  </details>
+  <details class="card diag"><summary>Diagnose (für Fehlersuche)</summary><div id="log"></div></details>
 </section>
-
-<details class="card" id="installHint">
-  <summary>📲 Als App auf den Startbildschirm</summary>
-  <div style="margin-top:6px">
-    <b>Android (Chrome):</b> Menü ⋮ → „Zum Startbildschirm hinzufügen“.<br>
-    <b>iPhone (Safari):</b> Teilen-Symbol □↑ → „Zum Home-Bildschirm“.<br>
-    Danach startet das Bedienpanel wie eine normale App im Vollbild. Der Code wird gespeichert, du musst nur einmal koppeln.
-  </div>
-</details>
-
-<details class="card">
-  <summary>Diagnose</summary>
-  <div id="log"></div>
-</details>
 
 <script>
 (() => {
   const $ = id => document.getElementById(id);
-  let offlineMsg = '', pcName = 'PC', ws = null, authed = false, code = null, retry = 0, pingSent = 0, pingTimer = null, reconnectTimer = null;
-  let gotState = false, hintTimer = null;
-  // Über USB (ADB reverse) bzw. direkt am PC läuft die Seite auf localhost – dann kommen Live-Werte direkt vom PC.
-  const local = /^(localhost|127\.|\[::1\])/.test(location.hostname) || location.protocol === 'http:';
+  const pad = $('pad');
+  let offlineMsg = '', pcName = 'PC', ws = null, authed = false, code = null, retry = 0, prev = '', pingTimer = null, reconnectTimer = null;
+  let target = null, winKey = '';
+  let local = location.protocol === 'http:';   // per USB (adb reverse) bzw. lokal – wird bei der Anmeldung bestätigt
 
-  // ---------- Diagnose: alles wird lokal angezeigt und (wenn verbunden) an den PC gemeldet
   const logLines = [];
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   function log(msg, level = 'info', remote = true) {
-    const line = new Date().toLocaleTimeString() + '  ' + msg;
-    logLines.push({ line, level }); if (logLines.length > 80) logLines.shift();
+    logLines.push({ line: new Date().toLocaleTimeString() + '  ' + msg, level }); if (logLines.length > 80) logLines.shift();
     $('log').innerHTML = logLines.map(l => `<div class="${l.level === 'error' ? 'e' : ''}">${esc(l.line)}</div>`).join('');
-    $('log').scrollTop = 1e9;
     if (remote && authed && ws && ws.readyState === 1) ws.send(JSON.stringify({ t: 'log', level, msg }));
   }
-  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  window.addEventListener('error', e => log(`JS-Fehler: ${e.message} (${e.filename || ''}:${e.lineno || ''})`, 'error'));
-  window.addEventListener('unhandledrejection', e => log('Promise-Fehler: ' + (e.reason && e.reason.message || e.reason), 'error'));
-
+  window.addEventListener('error', e => log(`JS-Fehler: ${e.message} (${e.lineno || ''})`, 'error'));
   function setStatus(text, cls) { $('statusText').textContent = text; $('dot').className = cls || ''; }
-
+  function setConn(cls, title, text) { $('conn').className = 'card ' + cls; $('connTitle').textContent = title; $('connText').textContent = text; }
+  function result(ok, msg) { $('result').textContent = (ok ? '✓ ' : '✗ ') + msg; $('result').className = ok ? 'good' : 'bad'; }
   function deviceName() {
-    const ua = navigator.userAgent;
-    const m = ua.match(/\(([^)]+)\)/);
+    const ua = navigator.userAgent, m = ua.match(/\(([^)]+)\)/);
     const os = /Android/.test(ua) ? 'Android' : /iPhone|iPad/.test(ua) ? 'iOS' : 'Gerät';
     const model = m ? (m[1].split(';').map(s => s.trim()).find(s => /Build|SM-|Pixel|iPhone|iPad/.test(s)) || '') : '';
     return (os + ' ' + model.replace(/Build.*/, '')).trim();
   }
+  const pretty = a => ({ winword: 'Word', excel: 'Excel', notepad: 'Editor', chrome: 'Chrome', msedge: 'Edge', firefox: 'Firefox',
+                         outlook: 'Outlook', powerpnt: 'PowerPoint', onenote: 'OneNote', teams: 'Teams', 'ms-teams': 'Teams',
+                         wordpad: 'WordPad', code: 'VS Code', devenv: 'Visual Studio' }[String(a).toLowerCase()] || a || 'Programm');
 
-  // ---------- Bedienpanel
-  // Der PC schickt {t:"state", title, status:{text,level}, values:[{label,value,unit,bar}], buttons:[{command,label,style,enabled,wide}], message, messageLevel}.
-  // Bis die erste Meldung da ist (oder über Render, wo keine PC-Daten ankommen), gilt diese Standard-Belegung:
-  const DEFAULT_BUTTONS = [
-    { command: 'start', label: 'START', style: 'ok' },
-    { command: 'stop', label: 'STOP', style: 'err' },
-    { command: 'acknowledge', label: 'QUITTIEREN', style: 'warn', wide: true },
-  ];
-  let buttonsKey = '';
-
-  function renderButtons(list) {
-    const key = JSON.stringify(list.map(b => [b.command, b.label, b.style, b.wide]));
-    if (key !== buttonsKey) {
-      buttonsKey = key;
-      $('buttons').innerHTML = '';
-      for (const b of list) {
-        const el = document.createElement('button');
-        el.textContent = b.label || b.command;
-        el.className = (b.style || '') + (b.wide ? ' wide' : '');
-        el.dataset.command = b.command;
-        // pointerdown + preventDefault: kein Zoom/Markieren, sofortige Reaktion
-        el.addEventListener('pointerdown', e => e.preventDefault());
-        el.addEventListener('click', () => command(b.command, el));
-        $('buttons').appendChild(el);
+  // ---------- Anzeige vom PC
+  function renderState(s) {
+    target = s.target || null;
+    $('target').className = target ? 'set' : '';
+    $('targetApp').textContent = target ? pretty(target.app) : 'noch keine App gewählt';
+    $('targetTitle').textContent = target ? target.title : 'Tippe unten auf ein Programm.';
+    $('writeHint').textContent = target ? `Alles, was du hier tippst, erscheint in ${pretty(target.app)}.` : 'Erst oben unter ① eine Ziel-App wählen.';
+    const f = s.focus || {};
+    $('fg').textContent = f.app ? `Am PC gerade vorne: ${pretty(f.app)}${f.title ? ' – ' + f.title : ''}. Das bleibt so, auch während du schreibst.` : '';
+    const wins = s.windows || [];
+    const key = JSON.stringify(wins.map(w => [w.hwnd, w.title])) + (target && target.hwnd);
+    if (key !== winKey) {
+      winKey = key;
+      $('winList').innerHTML = wins.length ? '' : '<div class="explain">Keine offenen Programme gefunden. Am PC z. B. Word öffnen und „Liste aktualisieren“ tippen.</div>';
+      for (const w of wins) {
+        const b = document.createElement('button');
+        b.className = 'win' + (target && target.hwnd === w.hwnd ? ' sel' : '');
+        b.innerHTML = '<b></b><span></span>';
+        b.querySelector('b').textContent = (target && target.hwnd === w.hwnd ? '✓ ' : '') + pretty(w.app);
+        b.querySelector('span').textContent = w.title;
+        b.onclick = () => { send({ t: 'key', k: 'target', hwnd: w.hwnd }); result(true, `${pretty(w.app)} wird als Ziel gesetzt …`); };
+        $('winList').appendChild(b);
       }
     }
-    list.forEach((b, i) => { $('buttons').children[i].disabled = b.enabled === false; });
-  }
-
-  function renderState(s) {
-    gotState = true; $('hint').style.display = 'none';
-    if (s.title) { $('title').textContent = s.title; document.title = s.title; }
-    const st = s.status || {};
-    $('machineStatus').textContent = st.text || '–';
-    $('machineStatus').className = st.level || '';
-    const vals = s.values || [];
-    const box = $('values');
-    if (box.children.length !== vals.length) {
-      box.innerHTML = vals.map(() => '<div class="card val"><div class="label"></div><div><span class="num"></span><span class="unit"></span></div><div class="bar" hidden><i></i></div></div>').join('');
-    }
-    vals.forEach((v, i) => {
-      const el = box.children[i];
-      el.querySelector('.label').textContent = v.label || '';
-      el.querySelector('.num').textContent = v.value ?? '–';
-      el.querySelector('.unit').textContent = v.unit || '';
-      const bar = el.querySelector('.bar');
-      bar.hidden = !v.bar;
-      if (v.bar) bar.firstChild.style.width = Math.max(0, Math.min(100, parseFloat(String(v.value).replace(',', '.')) || 0)) + '%';
-    });
-    $('message').textContent = s.message || '';
-    $('message').className = s.messageLevel || '';
-    renderButtons(s.buttons && s.buttons.length ? s.buttons : DEFAULT_BUTTONS);
-  }
-
-  function command(cmd, el) {
-    // Format bewusst {t:"key", command:"..."}: so reicht auch der bestehende Render-Relay den Befehl unverändert durch.
-    if (!send({ t: 'key', k: 'command', command: cmd })) return;
-    if (navigator.vibrate) navigator.vibrate(30);
-    if (el) { el.classList.add('sent'); setTimeout(() => el.classList.remove('sent'), 250); }
-    if (!gotState) { $('message').textContent = `„${el ? el.textContent : cmd}“ gesendet`; $('message').className = ''; }
+    if (s.locked) setConn('warn', 'Am PC pausiert', 'Am PC wurde „Pause“ gedrückt. Getippter Text wird ignoriert, bis dort „Fortsetzen“ gedrückt wird.');
+    else setConn('ok', '✓ Verbunden per USB mit ' + pcName, 'Ziel-App wählen und lostippen.');
   }
 
   // ---------- Verbindung
@@ -202,74 +195,63 @@
     clearTimeout(reconnectTimer);
     if (!code) { showPair(); return; }
     setStatus('Verbinde …', 'warn');
+    setConn('warn', 'Verbinde mit dem PC …', local ? 'Läuft MobileConnect am PC und steckt das USB-Kabel?' : 'Läuft MobileConnect am PC?');
     ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
     ws.onopen = () => ws.send(JSON.stringify({ t: 'auth', code, device: deviceName() }));
     ws.onmessage = ev => {
       const m = JSON.parse(ev.data);
       if (m.t === 'auth') {
-        if (!m.ok && m.retry) {
-          // PC (noch) nicht online: Code behalten, gleich nochmal versuchen
-          offlineMsg = m.error || 'PC nicht online';
-          setStatus(offlineMsg, 'warn');
-          showMain();
-          return;
-        }
+        if (!m.ok && m.retry) { offlineMsg = m.error || 'PC nicht online'; setStatus('PC offline', 'warn'); setConn('warn', 'PC ist nicht erreichbar', offlineMsg + ' Es wird automatisch weiter versucht.'); showMain(); return; }
         if (!m.ok) {
           authed = false; code = null; retry = 99; try { localStorage.removeItem('mc-code'); } catch (e) {}
-          $('pairError').textContent = m.error || 'Falscher Code.';
-          log('Anmeldung abgelehnt: ' + (m.error || ''), 'error', false);
-          showPair();
-          return;
+          $('pairError').textContent = m.error || 'Falscher Code.'; showPair(); return;
         }
-        authed = true; retry = 0;
+        authed = true; retry = 0; local = !!m.usb;   // nur der PC selbst meldet usb:true, der Render-Relay nicht
         try { localStorage.setItem('mc-code', code); } catch (e) {}
-        pcName = m.pc || 'PC'; setStatus('Verbunden mit ' + pcName, 'ok');
-        log(`Verbunden mit ${m.pc} · ${navigator.userAgent}`, 'info');
+        pcName = m.pc || 'PC'; setStatus('Verbunden', 'ok');
+        if (local) setConn('ok', '✓ Verbunden per USB mit ' + pcName, 'Ziel-App wählen und lostippen.');
+        else {
+          setConn('ok', '✓ Verbunden übers Internet mit ' + pcName, 'Tippen funktioniert. Die Ziel-App wird am PC gewählt (siehe ①).');
+          $('remoteNote').style.display = 'block'; $('winList').style.display = 'none'; $('refreshBtn').parentNode.style.display = 'none';
+          $('targetApp').textContent = 'am PC festgelegt'; $('targetTitle').textContent = 'Steht im MobileConnect-Fenster unter „Ziel-App“.';
+          $('writeHint').textContent = 'Der Text erscheint in der Ziel-App, die am PC gewählt ist.';
+        }
+        log(`Verbunden mit ${m.pc} · ${navigator.userAgent}`);
         showMain();
-        clearInterval(pingTimer);
-        pingTimer = setInterval(ping, 4000); ping();
-        clearTimeout(hintTimer);
-        hintTimer = setTimeout(() => { if (!gotState && !local) $('hint').style.display = 'block'; }, 3000);
-      } else if (m.t === 'state') {
-        renderState(m);
-      } else if (m.t === 'ack') {
-        // Rückmeldung des PCs zu einem Befehl
-        if (!m.ok) log(`Befehl „${m.command}“ abgelehnt: ${m.msg || ''}`, 'error', false);
-      } else if (m.t === 'pcstatus' && !m.online) {
-        setStatus('PC ist offline – warte …', 'warn');
-      } else if (m.t === 'pong') {
-        if (m.online === false) { setStatus('PC ist offline – warte …', 'warn'); return; }
-        const ms = Math.round(performance.now() - pingSent);
-        $('latency').textContent = (m.paused ? '⏸ Bedienung am PC gesperrt · ' : '') + ms + ' ms' + (local ? ' · USB' : ' · Internet');
-        if (m.paused) setStatus('Bedienung am PC gesperrt', 'warn'); else if (authed) setStatus('Verbunden mit ' + pcName, 'ok');
+        clearInterval(pingTimer); pingTimer = setInterval(ping, 4000); ping();
+      } else if (m.t === 'state') renderState(m);
+      else if (m.t === 'ack' || m.t === 'result') { if (m.t === 'ack' || !m.ok) result(m.ok, m.msg); else $('result').textContent = '✓ ' + m.msg, $('result').className = 'good'; }
+      else if (m.t === 'pcstatus' && !m.online) setConn('err', 'PC ist offline', 'MobileConnect am PC läuft gerade nicht. Es wird automatisch weiter versucht.');
+      else if (m.t === 'pong') {
+        if (m.online === false) setConn('err', 'PC ist offline', 'MobileConnect am PC läuft gerade nicht.');
+        else if (!local && m.paused) setConn('warn', 'Am PC pausiert', 'Getippter Text wird ignoriert, bis am PC „Fortsetzen“ gedrückt wird.');
+        else if (!local) setConn('ok', '✓ Verbunden übers Internet mit ' + pcName, 'Tippen funktioniert. Die Ziel-App wird am PC gewählt (siehe ①).');
       }
     };
     ws.onclose = ev => {
       clearInterval(pingTimer);
       const wasAuthed = authed; authed = false;
-      if (retry === 99) return; // Code falsch -> nicht automatisch neu versuchen
-      setStatus(offlineMsg || 'Getrennt – neuer Versuch …', offlineMsg ? 'warn' : 'err');
+      if (retry === 99) return;
+      setStatus('Getrennt', 'err');
+      setConn('err', offlineMsg || 'Verbindung zum PC getrennt', local ? 'USB-Kabel gezogen oder MobileConnect am PC beendet? Es wird automatisch neu verbunden.' : 'Es wird automatisch neu verbunden.');
       offlineMsg = '';
       if (wasAuthed) log(`Verbindung verloren (Code ${ev.code})`, 'error', false);
-      const delay = Math.min(10000, 500 * 2 ** retry++);
-      reconnectTimer = setTimeout(connect, delay);
+      reconnectTimer = setTimeout(connect, Math.min(10000, 500 * 2 ** retry++));
     };
-    ws.onerror = () => log('WebSocket-Fehler – ist der PC erreichbar und MobileConnect gestartet?', 'error', false);
+    ws.onerror = () => log('WebSocket-Fehler – ist MobileConnect am PC gestartet?', 'error', false);
   }
-
-  function ping() {
-    if (ws && ws.readyState === 1) { pingSent = performance.now(); ws.send(JSON.stringify({ t: 'ping', id: Date.now() })); }
-  }
-
+  function ping() { if (ws && ws.readyState === 1) ws.send(JSON.stringify({ t: 'ping', id: Date.now() })); }
   function send(obj) {
     if (ws && ws.readyState === 1 && authed) { ws.send(JSON.stringify(obj)); return true; }
-    log('Nicht verbunden – Befehl wurde nicht gesendet.', 'error', false);
-    $('message').textContent = 'Nicht verbunden – Befehl wurde nicht gesendet.'; $('message').className = 'err';
+    result(false, 'Nicht verbunden – nichts gesendet. Oben steht, was mit der Verbindung los ist.');
     return false;
   }
-
-  function showPair() { $('pair').style.display = 'flex'; $('main').style.display = 'none'; setStatus('Nicht gekoppelt', 'err'); $('codeInput').focus(); }
-  function showMain() { $('pair').style.display = 'none'; $('main').style.display = 'flex'; keepAwake(); }
+  function needTarget() {
+    if (local && !target) { result(false, 'Erst oben unter ① eine Ziel-App wählen.'); return true; }
+    return false;
+  }
+  function showPair() { $('pair').style.display = 'flex'; $('main').style.display = 'none'; setStatus('Nicht gekoppelt', 'err'); }
+  function showMain() { $('pair').style.display = 'none'; $('main').style.display = 'flex'; }
 
   $('pairBtn').onclick = () => {
     const raw = $('codeInput').value.trim();
@@ -277,34 +259,59 @@
     if (v.length < 6) { $('pairError').textContent = 'Bitte den Code vom PC eingeben oder den QR-Code scannen.'; return; }
     $('pairError').textContent = ''; code = v; retry = 0; connect();
   };
-  $('codeInput').addEventListener('keydown', e => { if (e.key === 'Enter') $('pairBtn').click(); });
+  $('refreshBtn').onclick = () => { send({ t: 'key', k: 'refresh' }); result(true, 'Liste wird aktualisiert …'); };
 
-  // ---------- Dauerbetrieb: Bildschirm anlassen, Vollbild
-  let wakeLock = null;
-  async function keepAwake() {
-    try { if ('wakeLock' in navigator && !wakeLock) { wakeLock = await navigator.wakeLock.request('screen'); wakeLock.addEventListener('release', () => { wakeLock = null; }); } }
-    catch (e) { /* z. B. Akku-Sparmodus – nicht schlimm */ }
+  // ---------- Tippen: alter und neuer Feldinhalt werden verglichen (Autokorrektur, Swipe, Spracheingabe gehen so mit)
+  const chars = s => Array.from(s);
+  function syncDiff() {
+    if (needTarget()) { pad.value = prev; return; }
+    const a = chars(prev), b = chars(pad.value);
+    let i = 0; while (i < a.length && i < b.length && a[i] === b[i]) i++;
+    const removed = a.length - i, added = b.slice(i).join('');
+    if (removed > 0) send({ t: 'bs', n: removed });
+    if (added) send({ t: 'text', s: added });
+    prev = pad.value;
+    if (added.includes('\n')) { pad.value = ''; prev = ''; }
   }
-  $('fsBtn').onclick = () => {
-    const d = document.documentElement;
-    if (document.fullscreenElement) document.exitFullscreen(); else if (d.requestFullscreen) d.requestFullscreen().catch(() => {});
+  pad.addEventListener('input', () => { if ($('liveMode').checked) syncDiff(); });
+  pad.addEventListener('keydown', e => {
+    if (e.key === 'Backspace' && pad.value === '' && $('liveMode').checked && !needTarget()) send({ t: 'bs', n: 1 });
+    if (e.key === 'Enter' && !$('liveMode').checked) { e.preventDefault(); $('sendBtn').click(); }
+  });
+  $('sendBtn').onclick = () => {
+    if (needTarget()) return;
+    if (!pad.value) { send({ t: 'key', k: 'Enter' }); return; }
+    if (send({ t: 'text', s: pad.value })) { pad.value = ''; prev = ''; }
+    pad.focus();
   };
+  $('liveMode').onchange = () => { $('sendBtn').style.display = $('liveMode').checked ? 'none' : 'block'; prev = pad.value = ''; };
+  document.querySelectorAll('[data-key]').forEach(btn => {
+    btn.addEventListener('pointerdown', e => e.preventDefault());   // Handy-Tastatur bleibt offen
+    btn.addEventListener('click', () => {
+      if (needTarget()) return;
+      const k = btn.dataset.key;
+      if (k === 'Backspace') {
+        send({ t: 'bs', n: 1 });
+        if ($('liveMode').checked && pad.value) { const c = chars(pad.value); c.pop(); pad.value = prev = c.join(''); }
+      } else {
+        send({ t: 'key', k });
+        if (k === 'Enter') { pad.value = ''; prev = ''; }
+      }
+    });
+  });
+  $('clearBtn').addEventListener('pointerdown', e => e.preventDefault());
+  $('clearBtn').onclick = () => { pad.value = ''; prev = ''; };
 
-  // Handy war im Standby -> sofort neu verbinden
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState !== 'visible') return;
-    keepAwake();
-    if (code && (!ws || ws.readyState > 1)) { retry = 0; connect(); }
+    if (document.visibilityState === 'visible' && code && (!ws || ws.readyState > 1)) { retry = 0; connect(); }
   });
 
-  // ---------- Start: Code aus dem QR-Link übernehmen (und aus der Adresszeile entfernen)
-  renderButtons(DEFAULT_BUTTONS);
+  try { if (!localStorage.getItem('mc-help2')) { $('help').open = true; localStorage.setItem('mc-help2', '1'); } } catch (e) { $('help').open = true; }
   const params = new URLSearchParams(location.search);
   code = params.get('code'); try { code = code || localStorage.getItem('mc-code'); } catch (e) {}
   if (params.has('code')) history.replaceState(null, '', '/');
-  const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
-  if (standalone) $('installHint').style.display = 'none';
-  log('Seite geladen' + (standalone ? ' (als App)' : '') + (local ? ' · USB/lokal' : ' · Internet') + '. ' + navigator.userAgent, 'info', false);
+  if (matchMedia('(display-mode: standalone)').matches || navigator.standalone) $('installHint').style.display = 'none';
+  log('Seite geladen' + (local ? ' · USB/lokal' : ' · Internet') + '. ' + navigator.userAgent, 'info', false);
   connect();
 })();
 </script>
